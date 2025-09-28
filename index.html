@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>FarmBot - Lanco</title>
+<style>
+  :root{
+    --bg:#071027; --panel:#0f1722; --muted:#9fb0c4; --accent:#5fc3ff; --good:#4caf50;
+    --card:#0b1520; --glass: rgba(255,255,255,0.03);
+    --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:Inter, "Segoe UI", Roboto, Arial; background:linear-gradient(180deg,#031125 0%,var(--bg) 100%); color:#e7f6ff;
+    min-height:100vh; display:flex; flex-direction:column;
+  }
+  header{
+    display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.03);
+    background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+  }
+  header .left{display:flex;gap:12px;align-items:center}
+  header h1{margin:0;font-size:1.05rem;color:var(--accent)}
+  .brand-sub{font-size:0.85rem;color:var(--muted)}
+  .header-right{display:flex;gap:8px;align-items:center}
+  .chip{background:var(--glass);padding:8px 10px;border-radius:10px;font-size:0.9rem;color:var(--muted);display:flex;gap:8px;align-items:center}
+  .btn{background:var(--accent);color:#05212b;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700}
+  .ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;color:var(--muted);cursor:pointer}
+
+  main{flex:1;display:grid;grid-template-columns:260px 1fr 340px;gap:14px;padding:14px}
+  @media(max-width:1100px){ main{grid-template-columns:1fr; padding:10px} }
+
+  /* Left: Base de datos */
+  .panel{background:linear-gradient(180deg,#071225,#07161d);border-radius:12px;padding:12px;border:1px solid rgba(255,255,255,0.03)}
+  .left-col{display:flex;flex-direction:column;gap:12px}
+  .seed-list{display:flex;flex-direction:column;gap:8px}
+  .seed{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent);cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+  .seed:hover{transform:translateY(-3px)}
+  .seed .emoji{font-size:22px}
+  .ficha{margin-top:8px;background:linear-gradient(180deg,#0b1720,#08101a);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.02)}
+  .ficha p{margin:6px 0;color:var(--muted);font-size:13px}
+
+  /* Center: tablero */
+  .center-col{display:flex;flex-direction:column;gap:12px}
+  .controls{display:flex;gap:8px;align-items:center}
+  .farm-grid{display:grid;gap:6px;border-radius:12px;padding:12px;background:linear-gradient(180deg,#061126,#061025);border:1px solid rgba(255,255,255,0.03);
+             grid-template-columns:repeat(8,1fr); grid-auto-rows:72px; box-shadow:0 8px 28px rgba(2,8,23,0.55)}
+  @media(max-width:1100px){ .farm-grid{grid-template-columns:repeat(6,1fr)} }
+  @media(max-width:520px){ .farm-grid{grid-template-columns:repeat(4,1fr); grid-auto-rows:64px} }
+
+  .cell{background:linear-gradient(180deg,#081422,#07121b);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;border:1px solid rgba(255,255,255,0.02); overflow:hidden; transition:transform .12s, box-shadow .12s;}
+  .cell:hover{transform:translateY(-4px); box-shadow:0 8px 20px rgba(0,0,0,0.45)}
+  .cell .emoji{font-size:26px; transform:scale(1); transition:transform .5s}
+  .cell .label{position:absolute;left:6px;top:6px;background:rgba(0,0,0,0.45);padding:4px 6px;border-radius:6px;font-size:12px;color:var(--muted)}
+  .cell .small-progress{position:absolute;left:6px;bottom:6px;height:6px;background:rgba(255,255,255,0.04);width:calc(100% - 12px);border-radius:6px;overflow:hidden}
+  .cell .small-progress > div{height:100%;background:linear-gradient(90deg,var(--good),#9ff6b4);width:0%;transition:width .6s}
+
+  /* Right: eventos, recursos, notifs, fotos */
+  .cards{display:flex;flex-direction:column;gap:8px}
+  .res-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .resource{flex:1;padding:10px;border-radius:8px;background:linear-gradient(180deg,#071229,#05101b);border:1px solid rgba(255,255,255,0.03);min-width:120px}
+  .resource h4{margin:0;color:var(--accent);font-size:13px}
+  .resource p{margin:6px 0;color:var(--muted);font-size:13px}
+
+  .plant-card{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:linear-gradient(180deg,#071621,#04101a);border:1px solid rgba(255,255,255,0.03)}
+  .pc-left{width:56px;height:56px;border-radius:8px;background:linear-gradient(90deg,#061b23,#041022);display:flex;align-items:center;justify-content:center;font-size:26px}
+  .pc-body{flex:1}
+  .pc-title{font-weight:700;color:var(--accent)}
+  .pc-meta{font-size:13px;color:var(--muted);margin-top:6px}
+  .pc-actions{display:flex;gap:6px}
+
+  .calendar-list{max-height:200px;overflow:auto;margin-top:8px}
+  .event{padding:8px;border-radius:8px;background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent);margin-bottom:6px;font-size:13px;color:var(--muted)}
+  .notifications{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .note{padding:10px;border-radius:8px;background:linear-gradient(90deg,#07131a,#04101a);border:1px solid rgba(255,255,255,0.03);font-size:13px;color:var(--muted);position:relative}
+  .note .close{position:absolute;right:8px;top:8px;background:transparent;border:none;color:var(--muted);cursor:pointer}
+
+  /* modal fotos */
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);z-index:80}
+  .modal .box{width:90%;max-width:900px;background:linear-gradient(180deg,#071622,#041018);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);color:#dff7ff}
+  .gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:60vh;overflow:auto}
+  .photo{height:180px;background:linear-gradient(180deg,#0b1420,#061018);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+  @media(max-width:700px){ .gallery{grid-template-columns:repeat(2,1fr)} .photo{height:140px} }
+
+  /* tiny helpers */
+  .muted{color:var(--muted)} .small{font-size:13px}
+  input,select{background:#051225;border:1px solid rgba(255,255,255,0.03);color:#dff7ff;padding:8px;border-radius:8px}
+  label{font-size:13px;color:var(--muted)}
+  .flex{display:flex;gap:8px;align-items:center}
+  .right-top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .hr{height:1px;background:rgba(255,255,255,0.02);margin:8px 0;border-radius:2px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="left">
+    <h1>FarmBot — Lanco</h1>
+    <div class="brand-sub">Panel de control • DD/MM/AAAA</div>
+  </div>
+
+  <div class="header-right">
+    <div class="chip" id="clockChip">--</div>
+    <div class="chip" id="weatherChip">--</div>
+    <div class="chip">Velocidad:
+      <select id="speed" style="background:transparent;border:none;color:#cfefff;margin-left:6px">
+        <option value="1">x1</option><option value="4" selected>x4</option><option value="12">x12</option>
+      </select>
+    </div>
+    <button class="ghost" id="playPauseGlobal">▶️ Reproducir</button>
+    <button class="btn" id="openPhotosBtn">📷 Fotos</button>
+  </div>
+</header>
+
+<main>
+  <!-- IZQUIERDA: Base de datos -->
+  <aside class="panel left-col">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="color:var(--accent)">Base de cultivos</strong>
+      <span class="muted small">fichas</span>
+    </div>
+
+    <div class="seed-list" id="seedList"></div>
+
+    <div class="ficha" id="ficha">
+      <strong class="muted">Selecciona una semilla</strong>
+      <p class="muted small">Aquí verás la ficha técnica: tiempo, agua por día, temperatura ideal, y recomendaciones.</p>
+    </div>
+
+    <div style="margin-top:auto">
+      <div class="hr"></div>
+      <div class="muted small" style="margin-top:8px">FarmBot • Lanco — Simulación local</div>
+    </div>
+  </aside>
+
+  <!-- CENTRO: Tablero -->
+  <section class="center-col">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div class="controls">
+        <button class="btn" id="btnPlant">Plantar</button>
+        <button class="ghost" id="btnAutoPlace">Auto-place</button>
+        <button class="ghost" id="btnWaterAll">💧 Regar todos</button>
+        <div class="muted small">Selecciona celda para plantar o ver</div>
+      </div>
+      <div class="controls">
+        <label class="muted small">Sim. hora: </label>
+        <input id="simTimeInput" type="time" style="width:120px"/>
+        <label class="muted small">Sim. fecha: </label>
+        <input id="simDateInput" type="date"/>
+      </div>
+    </div>
+
+    <div class="farm-grid" id="farmGrid"></div>
+
+    <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px">
+      <div class="muted small">Estado global: <strong id="globalState">Pausado</strong></div>
+      <div class="muted small">Agua total usada: <strong id="waterUsed">0</strong> ml • Energía: <strong id="energyUsed">0</strong> Wh</div>
+    </div>
+  </section>
+
+  <!-- DERECHA: Eventos y recursos -->
+  <aside class="panel cards">
+    <div class="right-top">
+      <div>
+        <strong style="color:var(--accent)">Eventos próximos</strong>
+        <div class="muted small">DD/MM/AAAA</div>
+      </div>
+      <div class="flex">
+        <button class="ghost" id="btnHarvestAll">🚜 Cosechar listos</button>
+      </div>
+    </div>
+
+    <div class="calendar-list" id="calendarList"></div>
+
+    <div class="hr"></div>
+
+    <div>
+      <strong style="color:var(--accent)">Recursos</strong>
+      <div class="res-row" style="margin-top:8px">
+        <div class="resource">
+          <h4>Agua usada</h4>
+          <p id="resourceWater">0 ml</p>
+        </div>
+        <div class="resource">
+          <h4>Energía</h4>
+          <p id="resourceEnergy">0 Wh</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="hr"></div>
+
+    <div>
+      <strong style="color:var(--accent)">Mis cultivos</strong>
+      <div id="plantCards" style="margin-top:8px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+
+    <div class="hr"></div>
+
+    <div>
+      <strong style="color:var(--accent)">Notificaciones</strong>
+      <div class="notifications" id="notifications"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- MODAL: Fotos -->
+<div class="modal" id="modalPhotos">
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>Fotos tomadas por el robot</strong>
+      <div><button class="ghost" id="closePhotos">Cerrar</button></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
+      <label class="muted small">Generar foto de: </label>
+      <select id="photoPlantSelect"></select>
+      <button class="btn" id="takePhotoBtn">📸 Tomar foto</button>
+    </div>
+    <div class="gallery" id="gallery"></div>
+  </div>
+</div>
+
+<!-- MODAL: Plantar -->
+<div class="modal" id="modalPlant">
+  <div class="box" style="max-width:420px">
+    <h3>Plantar / Programar</h3>
+    <label>Tipo</label>
+    <select id="modalPlantType"></select>
+    <label>Responsable</label>
+    <input id="modalWho" placeholder="Ej: José"/>
+    <label>Fecha (DD/MM/AAAA)</label>
+    <input id="modalDate" type="date"/>
+    <label>Hora</label>
+    <input id="modalTime" type="time" value="09:00"/>
+    <label>Tamaño (1x1, 2x1)</label>
+    <input id="modalSize" placeholder="1x1" value="1x1"/>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="ghost" id="modalCancel">Cancelar</button>
+      <button class="btn" id="modalConfirm">Plantar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= Datos base ================= */
+const CATALOG = {
+  tomate: { emoji:"🍅", name:"Tomate", water:250, temp:22, days:10, size:[1,1] },
+  pepino: { emoji:"🥒", name:"Pepino", water:200, temp:20, days:8, size:[1,1] },
+  lechuga: { emoji:"🥬", name:"Lechuga", water:150, temp:18, days:6, size:[1,1] },
+  zanahoria: { emoji:"🥕", name:"Zanahoria", water:180, temp:16, days:9, size:[1,1] }
+};
+
+const GRID = { cols:8, rows:8 };
+const cells = [];
+const plants = {}; // id -> plant object
+let plantCounter = 1;
+let selectedCell = null;
+
+/* Simulación */
+const sim = {
+  playing: false,
+  speed: 4,
+  date: new Date(), // will display as dd/mm/yyyy
+  temp: 20,
+  rain:false,
+  waterUsed:0, // ml
+  energyUsed:0 // Wh
+};
+
+/* DOM */
+const seedList = document.getElementById('seedList');
+const ficha = document.getElementById('ficha');
+const farmGrid = document.getElementById('farmGrid');
+const seedSelectModal = document.getElementById('modalPlantType');
+const playPauseGlobal = document.getElementById('playPauseGlobal');
+const clockChip = document.getElementById('clockChip');
+const weatherChip = document.getElementById('weatherChip');
+const speedSel = document.getElementById('speed');
+const openPhotosBtn = document.getElementById('openPhotosBtn');
+const modalPhotos = document.getElementById('modalPhotos');
+const gallery = document.getElementById('gallery');
+const photoPlantSelect = document.getElementById('photoPlantSelect');
+const btnPlant = document.getElementById('btnPlant');
+const modalPlant = document.getElementById('modalPlant');
+const modalConfirm = document.getElementById('modalConfirm');
+const modalCancel = document.getElementById('modalCancel');
+const modalWho = document.getElementById('modalWho');
+const modalDate = document.getElementById('modalDate');
+const modalTime = document.getElementById('modalTime');
+const modalSize = document.getElementById('modalSize');
+const modalPlantType = document.getElementById('modalPlantType');
+const simTimeInput = document.getElementById('simTimeInput');
+const simDateInput = document.getElementById('simDateInput');
+const calendarList = document.getElementById('calendarList');
+const notifications = document.getElementById('notifications');
+const plantCards = document.getElementById('plantCards');
+const resourceWater = document.getElementById('resourceWater');
+const resourceEnergy = document.getElementById('resourceEnergy');
+const waterUsedEl = document.getElementById('waterUsed');
+const energyUsedEl = document.getElementById('energyUsed');
+const btnWaterAll = document.getElementById('btnWaterAll');
+const btnHarvestAll = document.getElementById('btnHarvestAll');
+const btnAutoPlace = document.getElementById('btnAutoPlace');
+
+/* ================= Helpers ================= */
+function ddmmyyyy(d){
+  const day = String(d.getDate()).padStart(2,'0');
+  const month = String(d.getMonth()+1).padStart(2,'0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+function timeHHMM(d){
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function notify(text, sticky=false){
+  const n = document.createElement('div');
+  n.className='note'; n.innerHTML = `<button class="close">✖</button><div>${text}</div>`;
+  n.querySelector('.close').onclick = ()=> n.remove();
+  notifications.prepend(n);
+  if(!sticky) setTimeout(()=> n.remove(), 10000);
+}
+function formatNum(n){ return Math.round(n); }
+
+/* ================= UI Init ================= */
+function initSeedList(){
+  seedList.innerHTML = '';
+  seedSelectModal.innerHTML = '';
+  photoPlantSelect.innerHTML = '';
+  modalPlantType.innerHTML = '';
+  for(const key in CATALOG){
+    const c = CATALOG[key];
+    // list item
+    const div = document.createElement('div'); div.className='seed';
+    div.innerHTML = `<div class="emoji">${c.emoji}</div><div><strong>${c.name}</strong><div class="muted small">${c.days} días • ${c.water} ml/día • ${c.temp}°C</div></div>`;
+    div.onclick = ()=> showFicha(key);
+    seedList.appendChild(div);
+    // modal selects
+    const opt = document.createElement('option'); opt.value=key; opt.textContent=`${c.emoji} ${c.name}`;
+    seedSelectModal.appendChild(opt);
+    const opt2 = opt.cloneNode(true); photoPlantSelect.appendChild(opt2);
+    const opt3 = opt.cloneNode(true); modalPlantType.appendChild(opt3);
+  }
+}
+function showFicha(key){
+  const c = CATALOG[key];
+  ficha.innerHTML = `<strong>${c.emoji} ${c.name}</strong>
+    <p class="muted small">Días hasta cosecha: <strong>${c.days}</strong></p>
+    <p class="muted small">Agua diaria: <strong>${c.water} ml</strong></p>
+    <p class="muted small">Temperatura ideal: <strong>${c.temp}°C</strong></p>
+    <p class="muted small">Recomendación: ${c.name==='Lechuga' || c.name==='lechuga' ? 'Sombra parcial y riego frecuente' : 'Buena exposición, riego regular'}</p>`;
+}
+
+/* ================= Grid ================= */
+function initGrid(){
+  farmGrid.innerHTML = '';
+  cells.length = 0;
+  const total = GRID.cols * GRID.rows;
+  for(let i=0;i<total;i++){
+    const el = document.createElement('div'); el.className='cell'; el.dataset.index=i;
+    el.addEventListener('click', ()=> onCellClick(i));
+    el.innerHTML = ''; farmGrid.appendChild(el); cells.push(el);
+  }
+}
+
+/* ================= Plant model ================= */
+/*
+ plant = {
+   id, typeKey, who, plantedAt (Date), size:[w,h], cellIndex,
+   progress (0-100), running (bool), notifiedReady (bool)
+ }
+*/
+function createPlant(cellIndex, typeKey, who, plantedAt, size=[1,1], scheduled=false){
+  const id = 'p' + (plantCounter++);
+  const base = CATALOG[typeKey];
+  const plant = {
+    id, typeKey, who, plantedAt: new Date(plantedAt), size, cellIndex,
+    progress: 0, running: !scheduled, totalDays: base.days, water: base.water, temp: base.temp,
+    notifiedReady:false, scheduled: scheduled
+  };
+  plants[id] = plant;
+  renderPlant(plant);
+  updateCell(plant);
+  scheduleNotificationForHarvest(plant);
+  return plant;
+}
+
+function renderPlant(plant){
+  // create card in plantCards
+  const card = document.createElement('div'); card.className='plant-card'; card.dataset.id=plant.id;
+  card.innerHTML = `<div class="pc-left">${CATALOG[plant.typeKey].emoji}</div>
+    <div class="pc-body">
+      <div class="pc-title">${CATALOG[plant.typeKey].name} <span class="muted small">· ${plant.who}</span></div>
+      <div class="pc-meta">Siembra: ${ddmmyyyy(plant.plantedAt)} • ${plant.totalDays} días</div>
+      <div style="height:8px;margin-top:8px;background:rgba(255,255,255,0.02);border-radius:6px;overflow:hidden"><div style="width:0%;height:100%;background:linear-gradient(90deg,var(--good),#9ff6b4)"></div></div>
+    </div>
+    <div class="pc-actions">
+      <button class="ghost" data-act="toggle">${plant.running? '⏸':'▶️'}</button>
+      <button class="ghost" data-act="water">💧</button>
+      <button class="ghost" data-act="harvest">🚜</button>
+      <button class="ghost" data-act="del">🗑</button>
+    </div>`;
+  plantCards.prepend(card);
+
+  // actions
+  card.querySelector('[data-act="toggle"]').onclick = ()=>{
+    plant.running = !plant.running;
+    card.querySelector('[data-act="toggle"]').textContent = plant.running? '⏸':'▶️';
+    updateCell(plant);
+    notify(`${CATALOG[plant.typeKey].emoji} ${CATALOG[plant.typeKey].name} ${plant.running? 'activado':'pausado'}`);
+  };
+  card.querySelector('[data-act="water"]').onclick = ()=> {
+    // manual watering: add waterUsed and small progress bump
+    sim.waterUsed += plant.water * 0.2; // 20% of daily water
+    resourceWater.textContent = `${formatNum(sim.waterUsed)} ml`;
+    waterUsedEl.textContent = formatNum(sim.waterUsed);
+    plant.progress += 6; if(plant.progress>100) plant.progress=100;
+    updatePlantCard(plant);
+    notify(`${CATALOG[plant.typeKey].emoji} ${CATALOG[plant.typeKey].name} regado manualmente`);
+  };
+  card.querySelector('[data-act="harvest"]').onclick = ()=> {
+    if(plant.progress>=100){ harvestPlant(plant.id); } else { notify(`Aún no está listo (${Math.round(plant.progress)}%)`); }
+  };
+  card.querySelector('[data-act="del"]').onclick = ()=> {
+    removePlant(plant.id);
+  };
+}
+
+function updatePlantCard(plant){
+  const card = document.querySelector(`.plant-card[data-id="${plant.id}"]`);
+  if(!card) return;
+  const bar = card.querySelector('div[style*="height:100%"]');
+  if(bar) bar.style.width = Math.min(100, plant.progress) + '%';
+  const meta = card.querySelector('.pc-meta');
+  meta.textContent = `Siembra: ${ddmmyyyy(plant.plantedAt)} • ${plant.totalDays} días • ${Math.max(0, Math.ceil((100-plant.progress)/(100/plant.totalDays)))} días restantes`;
+}
+
+/* ================= Cell visuals ================= */
+function updateCell(plant){
+  const el = cells[plant.cellIndex];
+  if(!el) return;
+  el.innerHTML = `<div class="label">${plant.who}</div>
+    <div class="emoji">${CATALOG[plant.typeKey].emoji}</div>
+    <div class="small-progress"><div style="width:${Math.min(100,plant.progress)}%"></div></div>`;
+  el.style.background = plant.running? 'linear-gradient(180deg,#0b2f1a,#062115)':'linear-gradient(180deg,#08121a,#041016)';
+}
+
+/* ================= Plant lifecycle simulation ================= */
+function tickSimulation(hours){
+  // called when sim plays; hours is number of simulated hours advanced
+  for(const id in plants){
+    const p = plants[id];
+    // if scheduled and plantedAt > sim.date: skip
+    if(p.scheduled && p.plantedAt > sim.date) continue;
+    // if not running and global paused: skip
+    if(!p.running && !sim.playing) continue;
+
+    // env factor
+    let factor = 1;
+    if(sim.temp < p.temp - 4) factor *= 0.7;
+    if(sim.temp > p.temp + 4) factor *= 0.85;
+    if(sim.rain) factor *= 1.12;
+
+    const dayFraction = hours / 24;
+    const growthPerDay = 100 / p.totalDays;
+    p.progress += growthPerDay * dayFraction * factor;
+    if(p.progress >= 100 && !p.notifiedReady){
+      p.progress = 100; p.notifiedReady = true;
+      notify(`✅ ${CATALOG[p.typeKey].emoji} ${CATALOG[p.typeKey].name} listo para cosechar`, false);
+    }
+
+    // resources: each hour running consumes small energy; if watering (rain) water consumption differs
+    const energyHour = 5 * (p.size? p.size[0]*p.size[1] : 1); // Wh per hour per plant (simple)
+    sim.energyUsed += energyHour * dayFraction;
+    // water: assume irrigation daily when plant running: calculate water/night fraction
+    const waterHour = (p.water / 24) * hours * (sim.rain ? 0.1 : 1); // if raining, irrigation reduced
+    sim.waterUsed += waterHour;
+
+    updatePlantCard(p);
+    updateCell(p);
+  }
+  // update resource displays
+  resourceWater.textContent = `${formatNum(sim.waterUsed)} ml`;
+  resourceEnergy.textContent = `${formatNum(sim.energyUsed)} Wh`;
+  waterUsedEl.textContent = formatNum(sim.waterUsed);
+  energyUsedEl.textContent = formatNum(sim.energyUsed);
+  refreshCalendar();
+}
+
+/* ================= Calendar & events ================= */
+function refreshCalendar(){
+  calendarList.innerHTML = '';
+  const events = [];
+  for(const id in plants){
+    const p = plants[id];
+    const harvestDate = new Date(p.plantedAt);
+    harvestDate.setDate(harvestDate.getDate() + p.totalDays);
+    events.push({date:harvestDate, text:`${CATALOG[p.typeKey].emoji} ${CATALOG[p.typeKey].name} · ${p.who}`, id});
+  }
+  events.sort((a,b)=>a.date-b.date);
+  for(const ev of events){
+    const daysLeft = Math.ceil((ev.date - sim.date)/(1000*60*60*24));
+    const item = document.createElement('div'); item.className='event';
+    item.innerHTML = `<strong>${ddmmyyyy(ev.date)}</strong> — ${ev.text} <div class="muted small">${daysLeft>=0? daysLeft + ' días':'pasado'}</div>`;
+    calendarList.appendChild(item);
+    // notify 1 day before
+    if(daysLeft===1){
+      notify(`Recordatorio: ${ev.text} listo mañana (${ddmmyyyy(ev.date)})`);
+    }
+  }
+}
+
+/* ================= Harvest / remove ================= */
+function harvestPlant(id){
+  const p = plants[id]; if(!p) return;
+  notify(`Cosechado: ${CATALOG[p.typeKey].emoji} ${CATALOG[p.typeKey].name} por ${p.who}`);
+  removePlant(id);
+}
+function removePlant(id){
+  const p = plants[id]; if(!p) return;
+  // free cell
+  const cell = cells[p.cellIndex];
+  if(cell){ cell.innerHTML = ''; cell.style.background = ''; }
+  // remove card
+  const card = document.querySelector(`.plant-card[data-id="${id}"]`);
+  if(card) card.remove();
+  delete plants[id];
+  refreshCalendar();
+}
+
+/* ================= Photos (simulador) ================= */
+function openPhotos(){
+  modalPhotos.style.display = 'flex';
+  refreshGallery();
+}
+function closePhotos(){ modalPhotos.style.display = 'none'; }
+function takePhotoOf(plantId){
+  // create a simple placeholder image using canvas and dataURL
+  const p = plants[plantId];
+  const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 600;
+  const ctx = canvas.getContext('2d');
+  // background gradient
+  const g = ctx.createLinearGradient(0,0,0,600); g.addColorStop(0,'#072038'); g.addColorStop(1,'#021018');
+  ctx.fillStyle = g; ctx.fillRect(0,0,800,600);
+  // overlay plant emoji as big text
+  ctx.font = '160px serif'; ctx.fillStyle = '#ffffff22'; ctx.fillText(CATALOG[p.typeKey].emoji, 320,260);
+  // write metadata
+  ctx.font = '18px monospace'; ctx.fillStyle = '#cfefff';
+  const ts = ddmmyyyy(sim.date) + ' ' + timeHHMM(sim.date);
+  ctx.fillText(`${CATALOG[p.typeKey].name} • ${p.who} • ${ts}`, 20, 560);
+  // small progress box
+  ctx.fillStyle = '#071829'; ctx.fillRect(560,20,220,80);
+  ctx.fillStyle = '#9ff6b4'; ctx.fillText(`Progreso: ${Math.round(p.progress)}%`, 570,60);
+  const data = canvas.toDataURL('image/png');
+  // add to gallery
+  const photo = {src:data, ts};
+  addPhotoToGallery(photo);
+  notify(`Foto tomada de ${CATALOG[p.typeKey].name} (${p.who})`);
+}
+function addPhotoToGallery(photo){
+  const div = document.createElement('div'); div.className='photo';
+  const img = document.createElement('img'); img.src = photo.src; img.style.width='100%'; img.style.height='100%'; img.style.objectFit='cover'; img.style.borderRadius='6px';
+  div.appendChild(img);
+  gallery.prepend(div);
+}
+function refreshGallery(){
+  gallery.innerHTML = '';
+  // we'll store photos in local array for this session
+  if(window._photos && window._photos.length){
+    for(const ph of window._photos) addPhotoToGallery(ph);
+  }
+}
+
+/* store photos in memory */
+window._photos = window._photos || [];
+
+/* ================= Schedulers / UI loop ================= */
+let simInterval = null;
+function startSim(){
+  if(simInterval) clearInterval(simInterval);
+  simInterval = setInterval(()=>{
+    // advance simulated date by hours depending on speed
+    const hoursToAdd = Number(speedSel.value);
+    sim.date.setHours(sim.date.getHours() + hoursToAdd);
+    // update header clock and weather
+    updateHeader();
+    // tick plants
+    tickSimulation(hoursToAdd);
+    // small persistence: save in session
+    // check scheduled plants to start
+    for(const id in plants){
+      const p = plants[id];
+      if(p.scheduled && p.plantedAt <= sim.date){
+        p.scheduled = false; p.running = true;
+        notify(`${CATALOG[p.typeKey].emoji} ${CATALOG[p.typeKey].name} sembrado (programado)`);
+      }
+    }
+  }, 1000);
+}
+function stopSim(){
+  if(simInterval) clearInterval(simInterval);
+  simInterval = null;
+}
+function updateHeader(){
+  // display date/time in Chile format dd/mm/yyyy and clock
+  clockChip.textContent = `${ddmmyyyy(sim.date)} ${timeHHMM(sim.date)}`;
+  // weather: simple icon logic
+  const w = sim.rain ? '🌧️ Lluvia' : (sim.temp > 25 ? '☀️ Caluroso' : (sim.temp < 14 ? '❄️ Frío' : '⛅ Templado'));
+  weatherChip.textContent = `${w} • ${sim.temp}°C • Lanco`;
+  // global state
+  document.getElementById('globalState').textContent = sim.playing? 'En marcha':'Pausado';
+}
+
+/* ================= Event wiring ================= */
+document.getElementById('openPhotosBtn').onclick = openPhotos;
+document.getElementById('closePhotos').onclick = closePhotos;
+document.getElementById('takePhotoBtn').onclick = ()=>{
+  const sel = photoPlantSelect.value;
+  const plantObj = Object.values(plants).find(p=>p.typeKey===sel);
+  if(!plantObj){ notify('No hay planta de ese tipo para tomar foto'); return; }
+  // take photo and save
+  const p = plantObj;
+  const canvas = document.createElement('canvas');
+  canvas.width = 800; canvas.height = 600;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,800,600); g.addColorStop(0,'#072038'); g.addColorStop(1,'#021018');
+  ctx.fillStyle = g; ctx.fillRect(0,0,800,600);
+  ctx.font = '160px serif'; ctx.fillStyle = '#ffffff22'; ctx.fillText(CATALOG[p.typeKey].emoji, 320,260);
+  ctx.font = '18px monospace'; ctx.fillStyle = '#cfefff';
+  const ts = ddmmyyyy(sim.date) + ' ' + timeHHMM(sim.date);
+  ctx.fillText(`${CATALOG[p.typeKey].name} • ${p.who} • ${ts}`, 20, 560);
+  ctx.fillStyle = '#071829'; ctx.fillRect(560,20,220,80);
+  ctx.fillStyle = '#9ff6b4'; ctx.fillText(`Progreso: ${Math.round(p.progress)}%`, 570,60);
+  const data = canvas.toDataURL('image/png');
+  window._photos.unshift({src:data, ts});
+  addPhotoToGallery({src:data, ts});
+  notify('Foto simulada tomada');
+};
+document.getElementById('btnPlant').onclick = ()=> {
+  modalPlant.style.display = 'flex';
+  modalDate.value = sim.date.toISOString().slice(0,10);
+  modalTime.value = timeHHMM(sim.date);
+  modalWho.value = 'Tu';
+};
+document.getElementById('modalCancel').onclick = ()=> modalPlant.style.display = 'none';
+document.getElementById('modalConfirm').onclick = ()=>{
+  // confirm plant into selectedCell or first empty
+  const type = modalPlantType.value;
+  const who = modalWho.value || 'Tu';
+  const dateVal = modalDate.value ? new Date(modalDate.value + 'T' + (modalTime.value || '09:00')) : new Date(sim.date);
+  const sizeParts = (modalSize.value || '1x1').split('x').map(n=> parseInt(n)||1);
+  const target = (selectedCell!=null) ? selectedCell : findFirstEmptyCell();
+  if(target==null){ notify('No hay espacio libre'); modalPlant.style.display='none'; return; }
+  const already = Object.values(plants).some(p=>p.cellIndex===target);
+  if(already){ notify('Celda ocupada'); modalPlant.style.display='none'; return; }
+  createPlant(target, type, who, dateVal, sizeParts, dateVal > sim.date);
+  modalPlant.style.display = 'none';
+  selectedCell = null;
+};
+document.getElementById('playPauseGlobal').onclick = ()=>{
+  sim.playing = !sim.playing;
+  playPauseGlobal.textContent = sim.playing? '⏸ Pausar':'▶️ Reproducir';
+  if(sim.playing) startSim(); else stopSim();
+};
+speedSel.onchange = ()=> sim.speed = Number(speedSel.value);
+simDateInput.onchange = ()=> {
+  const d = new Date(simDateInput.value + 'T' + (simTimeInput.value || '00:00'));
+  if(!isNaN(d)) { sim.date = d; updateHeader(); }
+};
+simTimeInput.onchange = ()=> {
+  const parts = simTimeInput.value.split(':');
+  if(parts.length===2){ sim.date.setHours(Number(parts[0])); sim.date.setMinutes(Number(parts[1])); updateHeader(); }
+};
+btnWaterAll.onclick = ()=> {
+  for(const id in plants){
+    const p = plants[id];
+    sim.waterUsed += p.water * 0.2; // manual small watering
+    p.progress += 5;
+    if(p.progress>100) p.progress=100;
+    updatePlantCard(p); updateCell(p);
+  }
+  resourceWater.textContent = `${formatNum(sim.waterUsed)} ml`;
+  notify('Se regaron todos los cultivos manualmente');
+};
+btnHarvestAll.onclick = ()=> {
+  for(const id in Object.keys(plants)){
+    const p = plants[id];
+    if(p && p.progress>=100) harvestPlant(p.id);
+  }
+};
+btnAutoPlace.onclick = ()=> {
+  // place demo seed types in empty cells for convenience
+  const empties = [];
+  for(let i=0;i<cells.length;i++){
+    if(!Object.values(plants).some(p=>p.cellIndex===i)) empties.push(i);
+  }
+  const keys = Object.keys(CATALOG);
+  for(let i=0;i<Math.min(empties.length,4);i++){
+    createPlant(empties[i], keys[i % keys.length], 'Auto', sim.date, [1,1], false);
+  }
+  notify('Colocado catálogo de demo');
+};
+
+/* ================= Click cell ================= */
+function onCellClick(index){
+  selectedCell = index;
+  const plantHere = Object.values(plants).find(p=>p.cellIndex===index);
+  if(plantHere){
+    // toggle quick actions: toggle running
+    plantHere.running = !plantHere.running;
+    notify(`${CATALOG[plantHere.typeKey].emoji} ${CATALOG[plantHere.typeKey].name} ${plantHere.running? 'activado':'pausado'}`);
+    updatePlantCard(plantHere); updateCell(plantHere);
+    // update card button text if present
+    const card = document.querySelector(`.plant-card[data-id="${plantHere.id}"]`);
+    if(card) card.querySelector('[data-act="toggle"]').textContent = plantHere.running? '⏸':'▶️';
+    return;
+  }
+  // open plant modal (preselecting last chosen type)
+  modalPlant.style.display = 'flex';
+  modalDate.value = sim.date.toISOString().slice(0,10);
+}
+
+/* ================= Utility find empty ================= */
+function findFirstEmptyCell(){
+  for(let i=0;i<cells.length;i++){
+    if(!Object.values(plants).some(p=>p.cellIndex===i)) return i;
+  }
+  return null;
+}
+
+/* ================= init and demo ================= */
+initSeedList();
+initGrid();
+updateHeader();
+refreshCalendar();
+startSim(); // start automatically but paused flag false -> interval will run but sim.playing default false
+stopSim(); // ensure paused initially
+
+// prepopulate a couple for demo
+createPlant(3,'tomate','Ana', sim.date, [1,1], false);
+createPlant(10,'lechuga','Luz', sim.date, [1,1], false);
+plants['p1'].running = true; plants['p2'].running = true;
+updatePlantCard(plants['p1']); updatePlantCard(plants['p2']);
+
+// Wire modal photos close
+modalPhotos.addEventListener('click',(e)=>{ if(e.target===modalPhotos) closePhotos(); });
+modalPlant.addEventListener('click',(e)=>{ if(e.target===modalPlant) modalPlant.style.display='none'; });
+document.getElementById('modalPlantType').value = 'tomate';
+
+// small interval to auto-advance header clock even when paused (visual)
+setInterval(()=> {
+  // keep header time fresh
+  updateHeader();
+  // update resource display
+  resourceWater.textContent = `${formatNum(sim.waterUsed)} ml`;
+  resourceEnergy.textContent = `${formatNum(sim.energyUsed)} Wh`;
+}, 800);
+
+/* schedule a few smart suggestions */
+setInterval(()=>{
+  for(const id in plants){
+    const p = plants[id];
+    if(sim.temp < p.temp - 3) notify(`Sugerencia: temperatura baja para ${CATALOG[p.typeKey].name} (${sim.temp}°C)`);
+    if(sim.temp > p.temp + 4) notify(`Sugerencia: temperatura alta para ${CATALOG[p.typeKey].name}`);
+  }
+}, 20000);
+
+/* add photo memory to gallery when simulated plants progress more than thresholds */
+setInterval(()=>{
+  for(const id in plants){
+    const p = plants[id];
+    if(p.progress > 20 && !p._photoStage1){ p._photoStage1 = true; const c = document.createElement('canvas'); c.width=800; c.height=600; window._photos.unshift({src:c.toDataURL(), ts: ddmmyyyy(sim.date)+' '+timeHHMM(sim.date)}); }
+    if(p.progress > 60 && !p._photoStage2){ p._photoStage2 = true; const c = document.createElement('canvas'); c.width=800; c.height=600; window._photos.unshift({src:c.toDataURL(), ts: ddmmyyyy(sim.date)+' '+timeHHMM(sim.date)}); }
+  }
+  // clamp photos array length
+  if(window._photos.length>40) window._photos.length = 40;
+}, 5000);
+
+/* ensure photo gallery has stored photos */
+window.addEventListener('load', ()=> {
+  refreshGallery();
+});
+
+</script>
+
+</body>
+</html>
